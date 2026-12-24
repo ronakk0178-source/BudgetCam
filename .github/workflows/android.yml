@@ -29,18 +29,19 @@ jobs:
           mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Ensure Gradle wrapper exists
+      - name: Install Gradle & Generate Wrapper
         run: |
           if [ ! -f "./gradlew" ]; then
-            echo "ERROR: gradlew missing in repo root"
-            exit 1
+            curl -sSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o gradle.zip
+            unzip -q gradle.zip -d /opt/gradle
+            /opt/gradle/gradle-8.9/bin/gradle wrapper --gradle-version 8.9 --no-daemon
           fi
           chmod +x gradlew
 
       - name: Build Debug APK
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --stacktrace --no-daemon
 
       - name: Upload APK
         if: success()
