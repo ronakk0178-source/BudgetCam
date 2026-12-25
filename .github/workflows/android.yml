@@ -1,10 +1,5 @@
-name: Build BudgetCam APK
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
+name: Android
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,27 +7,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
-          java-version: 17
           distribution: temurin
-      - name: Setup Android SDK
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Generate wrapper
+        run: gradle wrapper --gradle-version 8.9
+      - name: Build
+        run: ./gradlew assembleDebug --stacktrace
+      - name: Verify MainActivity is in APK
         run: |
-          mkdir -p $ANDROID_HOME/cmdline-tools
-          curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o cmdline-tools.zip
-          unzip -q cmdline-tools.zip -d $ANDROID_HOME/cmdline-tools
-          mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-      - name: Setup Gradle Wrapper
-        run: |
-          if [ ! -f "./gradlew" ]; then
-            curl -sSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o gradle.zip
-            unzip -q gradle.zip -d /opt/gradle
-            /opt/gradle/gradle-8.9/bin/gradle wrapper --gradle-version 8.9 --no-daemon
-          fi
-          chmod +x gradlew
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug --stacktrace --no-daemon
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          unzip -q "$APK" 'classes*.dex' -d dex
+          grep -a -q 'Lcam/MainActivity;' dex/*.dex || { echo "::error::Lcam/MainActivity; missing"; exit 1; }
+      - uses: actions/upload-artifact@v4
         with:
           name: BudgetCam-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
