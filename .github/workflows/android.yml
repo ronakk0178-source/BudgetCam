@@ -14,6 +14,16 @@ jobs:
           gradle-version: '8.9'
       - name: Generate wrapper
         run: gradle wrapper --gradle-version 8.9
+      - name: Check sources
+        run: |
+          find . \( -name '*.kt' -o -name '*.gradle*' -o -name AndroidManifest.xml \) | sort
+          F=app/src/main/java/cam/MainActivity.kt
+          fail() { echo "::error::$1"; exit 1; }
+          test -s "$F" || fail "$F missing ya empty"
+          grep -qE '^package cam[[:space:]]*$' "$F" || fail "package cam line missing"
+          grep -q 'class MainActivity' "$F" || fail "class MainActivity missing"
+          test ! -f app/build.gradle || fail "app/build.gradle delete karo"
+          grep -q 'org.jetbrains.kotlin.android' app/build.gradle.kts || fail "Kotlin plugin missing"
       - name: Build
         run: ./gradlew assembleDebug --stacktrace
       - name: Verify MainActivity is in APK
